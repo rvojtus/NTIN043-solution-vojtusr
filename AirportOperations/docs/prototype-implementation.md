@@ -33,14 +33,8 @@ The fix gives every terminal its own entrance and keeps the doors between termin
 
 ## Validating the implementation against the model
 
-| Method | Finds | Limits | Status |
-|---|---|---|---|
-| Traceability test: compare the names in `airport.als` with `@Models` | missing features, references to removed elements | checks names only, not behaviour | implemented (`TraceabilityTest`) |
-| Unit tests derived from `assert` and `run` | wrong behaviour in the chosen scenarios | only the chosen scenarios | implemented |
-| Tests generated from Alloy instances and counterexamples (through the Alloy Java API) | disagreements within the model's scope | needs a mapping from atoms to objects | proposed |
-| Property-based testing (e.g. jqwik): random operations, then check all facts | invariants broken by unusual call sequences | random, not exhaustive | proposed |
-| Runtime contracts | violations during execution | only on executed paths | implemented (`Contract`) |
-| Static verification (JML with OpenJML) | violations on any input | high annotation effort | proposed |
-| Review of model and code side by side, by a person or an AI tool | differences in meaning | not repeatable, can be wrong | proposed |
+1. **Traceability test (no missing features).** `TraceabilityTest` compares the names in `airport.als` with the `@Models` annotations. It fails if a `sig`, `fact`, `pred` or `fun` has no matching code, or the code refers to one that no longer exists.
+2. **Unit tests from assertions and scenarios (consistency).** Tests are derived from the `assert` and `run` commands of the model and check that the code behaves the same way in those scenarios.
+3. **Runtime contracts.** The code checks the facts when objects are created or changed, and reports a violation under the name of the fact.
 
-A practical setup is to run the traceability test and the tests on every commit, so that a change to the model that is not reflected in the code fails the build. The traceability test works in one direction per name: it cannot tell that a fact changed its content but kept its name, so such changes still need review.
+Running the tests on every commit would catch most differences early. The limits are that the traceability test compares names only, and the tests and contracts cover only the executed cases, so a change in the meaning of a fact still needs a manual review.
