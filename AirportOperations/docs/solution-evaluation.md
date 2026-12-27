@@ -26,18 +26,15 @@ Valid real situations that the model forbids:
 - A flight's airline always owns the plane. This excludes leasing and code sharing.
 - A person has at most one passport. This excludes dual citizenship.
 - Each terminal has exactly one entrance.
-- A lock always equals the level of the area behind it, so a door cannot be stricter, for example a locked exit into a public hall.
 - A door between terminals must be locked, and its lock equals the target's level. So no door can lead into the public area of another terminal, not even for staff.
-- All passengers have `Public` clearance, so there is no area that is open only to passengers with a boarding pass (airside).
+- All passengers have `Public` clearance, so there is no area that is open only to passengers with a boarding pass.
 
 ### 2.2 Under-specification (too permissive)
 
 Unrealistic situations that the model allows:
 
-- A flight can have more tickets than the plane has seats.
 - A passenger can hold tickets for two flights in the same slot.
 - A passport without an expiry slot is valid forever.
-- A door can lead from an area to itself, and an area can have a way in but no way out.
 - Any staff member can have any clearance, including `Public`, with no relation to their job.
 - `mayBoard` checks only the ticket and the passport, not security screening or location.
 
