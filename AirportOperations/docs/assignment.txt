@@ -1,0 +1,30 @@
+topic: models in VDM or Alloy
+
+task 1: create model for "airport operations"
+
+  domain: airport operations
+      - context: airport serving the capital city of a middle-sized country (like Prague or Vienna)
+      - what to capture in your model: airplanes (capacity), stands, flights (with schedule), different airlines, passengers, tickets, security control (passports), several terminal buildings (schengen X rest of the world), restricted areas with limited access
+      - consider some properties relevant for security: access control, input validation, documents with levels of visibility (public, confidential, secret), doors/locks permitting access to restricted segments of terminal buildings
+      - do not forget to define some assertions (facts) or tests (run/check commands)
+
+task 2: document your solution
+	- explain key design decisions and more advanced usage of VDM/Alloy
+
+task 3: evaluate your solution (model) according to the following criteria
+	- level of abstraction (in the sense "what details you ignored")
+	- level of approximation (over-, under-) in the sense "over-specification/over-constraining (specification is too restrictive) versus under-specification/under-constraining (model is too permissive)"
+	- ambiguity versus precision
+	- completeness (all scenarios)
+
+task 4: produce somehow (write by hand, using generative AI) a very basic skeleton of a prototype implementation of some part of the model
+	- several classes and methods are enough here, preferably corresponding to model entities annotated with some facts/conditions
+	- discuss some practical ways of validating the source code (implementation) against the model (consistency, no missing features)
+
+task 5: tell me your opinion about the modeling language, tool, and the whole approach (methodology) based on your personal experience
+	- specifically, can you imagine to use something like that (whole approach) in practice given proper tool support in some IDE
+	- possible usage scenarios to consider: validating the design of a complex system, capturing and validating requirements (maybe for consistency), precise documentation
+
+note: you can define the model in VDM or Alloy (pick one language)
+
+deadline: 31.12.2026
