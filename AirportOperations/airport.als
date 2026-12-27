@@ -189,8 +189,6 @@ assert BoardingNeedsTicket {
 }
 check BoardingNeedsTicket for 5
 
-// Sanity scenarios (non-vacuity)
-
 // Some passenger can board a flight leaving Schengen.
 run showNonSchengenBoarding {
 	some p: Passenger, f: Flight | f.dest = NonSchengen and mayBoard[p, f]
