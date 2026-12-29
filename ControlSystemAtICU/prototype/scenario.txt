@@ -1,0 +1,19 @@
+# low pressure, low oxygen, a broken sensor and an interrupted operation
+bp 80
+spo2 86
+bp 100
+bp 125
+temp 40
+ack temp
+temp 37
+ack temp
+hr -5
+surgery make-incision
+surgery anaesthetise
+surgery make-incision
+surgery connection-lost
+surgery start-operating
+surgery connection-restored
+surgery surgeon-resumes
+surgery start-operating
+quit

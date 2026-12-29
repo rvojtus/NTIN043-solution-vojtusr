@@ -1,0 +1,31 @@
+topic: algebraic specifications in Maude
+
+deadline: 10.1.2027
+
+task 1: create algebraic specification of "control system at intensive care unit (ICU)"
+	- what you should capture in your model (specification, prototype):
+		- many dynamic characteristics (properties) of a human body (physiology) are continuously monitored (heart rate, blood pressure, temperature, breathing frequency, oxygen volume, neural/brain signals, etc)
+		- in case of a problem observed by some of the sensors (monitors), the control system quickly decides that some machine will respond by some action (for example, the dropper will immediately start delivering more fluid of some kind or the mechanical ventilator will support breathing in some way by delivering more oxygen to lungs)
+	- general principle: the control system of ICU receives inputs from various sensors that monitor the current state of the human body, produces some outputs (reports), and performs certain actions
+	- include also the following: basic operating table with necessary equipment, robot-assisted surgery
+	- possible test cases: common scenarios that may occur in a real hospital
+	- resources: https://en.wikipedia.org/wiki/Intensive_care_unit, https://en.wikipedia.org/wiki/Robotic_surgery
+
+task 2: document your solution
+	- explain key decisions and high-level design
+
+task 3: prepare some tests (inputs, scenarios, test cases)
+	- make sure to cover basic scenarios and some important edge cases too (especially with respect to inputs)
+
+task 4: evaluate your solution (model) according to the following criteria
+	- level of abstraction (in the sense "what details you ignored")
+	- level of approximation (over-, under-) in the sense "over-specification/over-constraining (specification is too restrictive) versus under-specification/under-constraining (model is too permissive)"
+	- ambiguity versus precision
+	- completeness (all scenarios)
+
+task 5: try creating a basic prototype of control software that is driven by your Maude program (in the role of a high-level DSL)
+	- for this purpose, use generative AI tools (LLM-based), or some other semi-automated code generation approach, please certainly do not write the code by hand from scratch
+
+task 6: tell me your opinion about the modeling language, tool, and the whole approach (methodology) based on your personal experience
+	- specifically, can you imagine to use something like that (whole approach) in practice given proper tool support in some IDE
+	- possible usage scenarios to consider: validating the design of a complex system, capturing and validating requirements (maybe for consistency), precise documentation

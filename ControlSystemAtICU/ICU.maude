@@ -1,0 +1,348 @@
+load model-checker
+
+*** The ICU state is a set of independent components, one per monitor.
+*** Equations are the control system (immediate reactions); rules are
+*** changes in the patient and the effects of the responses.
+*** Limits and step sizes are modelling placeholders, not clinical values.
+
+mod PATIENT is
+    protecting STRING .
+    protecting INT .
+
+    sorts Component Icu .
+    subsort Component < Icu .
+    op none : -> Icu [ctor] .
+    op __ : Icu Icu -> Icu [ctor assoc comm id: none] .
+    op patient : String -> Component [ctor] .
+endm
+
+mod PRESSURE-MONITOR is
+    protecting PATIENT .
+
+    sorts PressureStatus Dropper .
+    ops noPressureAlert pressureAlert : -> PressureStatus [ctor] .
+    ops dropperOff dropperOn : -> Dropper [ctor] .
+    op pressure : Int PressureStatus Dropper -> Component [ctor] .   *** systolic (mmHg)
+    op pressureInit : -> Component .
+    op pressureFault : -> Component [ctor] .   *** implausible reading: nurse checks the sensor
+    op validPressure : Int -> Bool .
+
+    var BP : Int .
+    var A : PressureStatus .
+    var D : Dropper .
+
+    eq pressureInit = pressure(120, noPressureAlert, dropperOff) .
+
+    eq validPressure(BP) = BP >= 0 and BP <= 300 .
+    *** a faulty reading must not drive any device
+    ceq pressure(BP, A, D) = pressureFault if not validPressure(BP) .
+
+    ceq pressure(BP, noPressureAlert, D) = pressure(BP, pressureAlert, D)
+      if validPressure(BP) and (BP > 140) .
+    ceq pressure(BP, A, dropperOff) = pressure(BP, A, dropperOn)
+      if validPressure(BP) and (BP < 90) .
+    ceq pressure(BP, A, dropperOn) = pressure(BP, A, dropperOff)
+      if validPressure(BP) and (BP >= 120) .
+
+    crl [bp-rises] : pressure(BP, A, dropperOff) => pressure(BP + 20, A, dropperOff)
+      if BP < 180 .
+    crl [bp-falls] : pressure(BP, A, dropperOff) => pressure(BP - 20, A, dropperOff)
+      if BP > 60 .
+    rl [nurse-treats-pressure] : pressure(BP, pressureAlert, D)
+      => pressure(if BP > 140 then 120 else BP fi, noPressureAlert, D) .
+    rl [dropper-delivers-fluid] : pressure(BP, A, dropperOn) => pressure(BP + 20, A, dropperOn) .
+endm
+
+mod OXYGEN-MONITOR is
+    protecting PATIENT .
+
+    sort Ventilator .
+    ops ventilatorOff ventilatorOn : -> Ventilator [ctor] .
+    op oxygen : Int Ventilator -> Component [ctor] .   *** saturation (%)
+    op oxygenInit : -> Component .
+    op oxygenFault : -> Component [ctor] .   *** implausible reading: nurse checks the sensor
+    op validSaturation : Int -> Bool .
+
+    var SpO2 : Int .
+    var V : Ventilator .
+
+    eq oxygenInit = oxygen(98, ventilatorOff) .
+
+    eq validSaturation(SpO2) = SpO2 >= 0 and SpO2 <= 100 .
+    *** a faulty reading must not drive any device
+    ceq oxygen(SpO2, V) = oxygenFault if not validSaturation(SpO2) .
+
+    ceq oxygen(SpO2, ventilatorOff) = oxygen(SpO2, ventilatorOn)
+      if validSaturation(SpO2) and (SpO2 < 90) .
+    ceq oxygen(SpO2, ventilatorOn) = oxygen(SpO2, ventilatorOff)
+      if validSaturation(SpO2) and (SpO2 >= 96) .
+
+    crl [oxygen-falls] : oxygen(SpO2, ventilatorOff) => oxygen(SpO2 - 4, ventilatorOff)
+      if SpO2 > 82 .
+    rl [ventilator-delivers-oxygen] : oxygen(SpO2, ventilatorOn) => oxygen(SpO2 + 4, ventilatorOn) .
+endm
+
+mod PAIN-MONITOR is
+    protecting PATIENT .
+
+    sort PainStatus .
+    ops noPainAlert painAlert : -> PainStatus [ctor] .
+    op pain : Int PainStatus -> Component [ctor] .   *** scale 0-10
+    op painInit : -> Component .
+    op painFault : -> Component [ctor] .   *** implausible reading: nurse checks the sensor
+    op validPain : Int -> Bool .
+
+    var Level : Int .
+    var A : PainStatus .
+
+    eq painInit = pain(2, noPainAlert) .
+
+    eq validPain(Level) = Level >= 0 and Level <= 10 .
+    *** a faulty reading must not drive any device
+    ceq pain(Level, A) = painFault if not validPain(Level) .
+
+    ceq pain(Level, noPainAlert) = pain(Level, painAlert)
+      if validPain(Level) and (Level >= 7) .
+
+    crl [pain-rises] : pain(Level, A) => pain(Level + 1, A) if Level < 10 .
+    crl [pain-falls] : pain(Level, A) => pain(Level - 1, A) if Level > 0 .
+    rl [nurse-relieves-pain] : pain(Level, painAlert)
+      => pain(if Level >= 7 then 2 else Level fi, noPainAlert) .
+endm
+
+mod HEART-MONITOR is
+    protecting PATIENT .
+
+    sort HeartStatus .
+    ops noHeartAlert heartAlert : -> HeartStatus [ctor] .
+    op heart : Int HeartStatus -> Component [ctor] .   *** rate (bpm)
+    op heartInit : -> Component .
+    op heartFault : -> Component [ctor] .   *** implausible reading: nurse checks the sensor
+    op validHeartRate : Int -> Bool .
+
+    var HR : Int .
+    var A : HeartStatus .
+
+    eq heartInit = heart(80, noHeartAlert) .
+
+    eq validHeartRate(HR) = HR >= 0 and HR <= 300 .
+    *** a faulty reading must not drive any device
+    ceq heart(HR, A) = heartFault if not validHeartRate(HR) .
+
+    ceq heart(HR, noHeartAlert) = heart(HR, heartAlert)
+      if validHeartRate(HR) and (HR < 50 or HR > 120) .
+
+    crl [heart-rate-rises] : heart(HR, A) => heart(HR + 20, A) if HR < 160 .
+    crl [heart-rate-falls] : heart(HR, A) => heart(HR - 20, A) if HR > 40 .
+    rl [nurse-checks-heart] : heart(HR, heartAlert)
+      => heart(if HR < 50 or HR > 120 then 80 else HR fi, noHeartAlert) .
+endm
+
+mod TEMPERATURE-MONITOR is
+    protecting PATIENT .
+
+    sort TempStatus .
+    ops noTempAlert tempAlert : -> TempStatus [ctor] .
+    op temperature : Int TempStatus -> Component [ctor] .   *** degrees C
+    op temperatureInit : -> Component .
+    op temperatureFault : -> Component [ctor] .   *** implausible reading: nurse checks the sensor
+    op validTemperature : Int -> Bool .
+
+    var Temp : Int .
+    var A : TempStatus .
+
+    eq temperatureInit = temperature(37, noTempAlert) .
+
+    eq validTemperature(Temp) = Temp >= 20 and Temp <= 45 .
+    *** a faulty reading must not drive any device
+    ceq temperature(Temp, A) = temperatureFault if not validTemperature(Temp) .
+
+    ceq temperature(Temp, noTempAlert) = temperature(Temp, tempAlert)
+      if validTemperature(Temp) and (Temp < 35 or Temp > 38) .
+
+    crl [temperature-rises] : temperature(Temp, A) => temperature(Temp + 2, A) if Temp < 41 .
+    crl [temperature-falls] : temperature(Temp, A) => temperature(Temp - 2, A) if Temp > 33 .
+    rl [nurse-treats-temperature] : temperature(Temp, tempAlert)
+      => temperature(if Temp < 35 or Temp > 38 then 37 else Temp fi, noTempAlert) .
+endm
+
+*** the whole system: all monitors running side by side
+mod PATIENT-MONITOR is
+    protecting PRESSURE-MONITOR .
+    protecting OXYGEN-MONITOR .
+    protecting PAIN-MONITOR .
+    protecting HEART-MONITOR .
+    protecting TEMPERATURE-MONITOR .
+
+    op init : -> Icu .
+    eq init = patient("Alice") pressureInit oxygenInit painInit heartInit temperatureInit .
+endm
+
+*** ---------- checks, one monitor at a time ----------
+
+mod PRESSURE-CHECK is
+    protecting PRESSURE-MONITOR .
+    including MODEL-CHECKER .
+    subsort Icu < State .
+
+    ops isHighBP isLowBP pressureAlerted dropperRunning : -> Prop .
+
+    var BP : Int .
+    var A : PressureStatus .
+    var D : Dropper .
+    var R : Icu .
+    var P : Prop .
+
+    eq pressure(BP, A, D) R |= isHighBP = BP > 140 .
+    eq pressure(BP, A, D) R |= isLowBP = BP < 90 .
+    eq pressure(BP, pressureAlert, D) R |= pressureAlerted = true .
+    eq pressure(BP, A, dropperOn) R |= dropperRunning = true .
+    eq R |= P = false [owise] .
+endm
+
+red modelCheck(pressureInit, [] (isHighBP -> pressureAlerted)) .
+red modelCheck(pressureInit, [] (isLowBP -> dropperRunning)) .
+
+mod OXYGEN-CHECK is
+    protecting OXYGEN-MONITOR .
+    including MODEL-CHECKER .
+    subsort Icu < State .
+
+    ops isLowOxygen ventilatorRunning : -> Prop .
+
+    var SpO2 : Int .
+    var V : Ventilator .
+    var R : Icu .
+    var P : Prop .
+
+    eq oxygen(SpO2, V) R |= isLowOxygen = SpO2 < 90 .
+    eq oxygen(SpO2, ventilatorOn) R |= ventilatorRunning = true .
+    eq R |= P = false [owise] .
+endm
+
+red modelCheck(oxygenInit, [] (isLowOxygen -> ventilatorRunning)) .
+
+mod PAIN-CHECK is
+    protecting PAIN-MONITOR .
+    including MODEL-CHECKER .
+    subsort Icu < State .
+
+    ops isSeverePain painAlerted : -> Prop .
+
+    var Level : Int .
+    var A : PainStatus .
+    var R : Icu .
+    var P : Prop .
+
+    eq pain(Level, A) R |= isSeverePain = Level >= 7 .
+    eq pain(Level, painAlert) R |= painAlerted = true .
+    eq R |= P = false [owise] .
+endm
+
+red modelCheck(painInit, [] (isSeverePain -> painAlerted)) .
+
+mod HEART-CHECK is
+    protecting HEART-MONITOR .
+    including MODEL-CHECKER .
+    subsort Icu < State .
+
+    ops isAbnormalHeartRate heartAlerted : -> Prop .
+
+    var HR : Int .
+    var A : HeartStatus .
+    var R : Icu .
+    var P : Prop .
+
+    eq heart(HR, A) R |= isAbnormalHeartRate = HR < 50 or HR > 120 .
+    eq heart(HR, heartAlert) R |= heartAlerted = true .
+    eq R |= P = false [owise] .
+endm
+
+red modelCheck(heartInit, [] (isAbnormalHeartRate -> heartAlerted)) .
+
+mod TEMPERATURE-CHECK is
+    protecting TEMPERATURE-MONITOR .
+    including MODEL-CHECKER .
+    subsort Icu < State .
+
+    ops isAbnormalTemp tempAlerted : -> Prop .
+
+    var Temp : Int .
+    var A : TempStatus .
+    var R : Icu .
+    var P : Prop .
+
+    eq temperature(Temp, A) R |= isAbnormalTemp = Temp < 35 or Temp > 38 .
+    eq temperature(Temp, tempAlert) R |= tempAlerted = true .
+    eq R |= P = false [owise] .
+endm
+
+red modelCheck(temperatureInit, [] (isAbnormalTemp -> tempAlerted)) .
+
+*** ---------- operating table and robot-assisted surgery ----------
+
+mod OPERATING-TABLE is
+    protecting PATIENT .
+
+    sorts Phase TableStatus Anaesthesia Robot Console .
+    ops waiting anaesthetised incision operating closing done : -> Phase [ctor] .
+    ops empty occupied : -> TableStatus [ctor] .
+    ops off on : -> Anaesthesia [ctor] .
+    ops idle moving stopped : -> Robot [ctor] .
+    ops connected disconnected : -> Console [ctor] .
+
+    op phase : Phase -> Component [ctor] .
+    op table : TableStatus -> Component [ctor] .
+    op anaesthesia : Anaesthesia -> Component [ctor] .
+    op robot : Robot -> Component [ctor] .
+    op console : Console -> Component [ctor] .
+
+    ops surgeryInit emptyTableInit : -> Icu .
+
+    eq surgeryInit = phase(waiting) table(occupied) anaesthesia(off) robot(idle) console(connected) .
+    eq emptyTableInit = phase(waiting) table(empty) anaesthesia(off) robot(idle) console(connected) .
+
+    *** safety reaction: the robot stops immediately without its surgeon
+    eq console(disconnected) robot(moving) = console(disconnected) robot(stopped) .
+
+    *** surgery phases
+    rl [anaesthetise] : phase(waiting) table(occupied) anaesthesia(off)
+                     => phase(anaesthetised) table(occupied) anaesthesia(on) .
+    rl [make-incision] : phase(anaesthetised) console(connected) robot(idle)
+                      => phase(incision) console(connected) robot(moving) .
+    rl [start-operating] : phase(incision) robot(moving) => phase(operating) robot(moving) .
+    rl [start-closing] : phase(operating) robot(moving) => phase(closing) robot(moving) .
+    rl [finish] : phase(closing) robot(moving) anaesthesia(on)
+               => phase(done) robot(idle) anaesthesia(off) .
+
+    *** the connection to the surgeon console may fail and come back
+    rl [connection-lost] : console(connected) => console(disconnected) .
+    rl [connection-restored] : console(disconnected) => console(connected) .
+    rl [surgeon-resumes] : console(connected) robot(stopped) => console(connected) robot(moving) .
+endm
+
+mod OPERATING-CHECK is
+    protecting OPERATING-TABLE .
+    including MODEL-CHECKER .
+    subsort Icu < State .
+
+    ops robotMoving isAnaesthetised consoleConnected stillWaiting : -> Prop .
+
+    var R : Icu .
+    var P : Prop .
+
+    eq robot(moving) R |= robotMoving = true .
+    eq anaesthesia(on) R |= isAnaesthetised = true .
+    eq console(connected) R |= consoleConnected = true .
+    eq phase(waiting) R |= stillWaiting = true .
+    eq R |= P = false [owise] .
+endm
+
+*** the robot never moves unless the patient is anaesthetised
+red modelCheck(surgeryInit, [] (robotMoving -> isAnaesthetised)) .
+*** the robot never moves without a connected console
+red modelCheck(surgeryInit, [] (robotMoving -> consoleConnected)) .
+*** with an empty table, surgery never starts
+red modelCheck(emptyTableInit, [] stillWaiting) .
+*** normal surgery can be completed
+search [1] surgeryInit =>* phase(done) R:Icu .

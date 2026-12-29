@@ -1,0 +1,54 @@
+*** Test cases for ICU.maude (Task 3): a small selection, each showing a
+*** different Maude feature. The expected result is given above each test.
+*** Loading ICU.maude also runs its own model checks.
+
+load ICU
+
+mod ICU-TESTS is
+    protecting PATIENT-MONITOR .
+    protecting OPERATING-TABLE .
+
+    op alertOfPressure : Component -> PressureStatus .
+    op dropperOf : Component -> Dropper .
+
+    var N : Int .
+    var A : PressureStatus .
+    var D : Dropper .
+
+    eq alertOfPressure(pressure(N, A, D)) = A .
+    eq dropperOf(pressure(N, A, D)) = D .
+endm
+
+*** ---------- equations: immediate reactions ----------
+
+*** matching modulo assoc and comm: two problems are both handled (true)
+red pressure(80, noPressureAlert, dropperOff) oxygen(86, ventilatorOff)
+ == oxygen(86, ventilatorOn) pressure(80, noPressureAlert, dropperOn) .
+
+*** conditional equations on both sides of a threshold (true, true)
+red alertOfPressure(pressure(140, noPressureAlert, dropperOff)) == noPressureAlert .
+red alertOfPressure(pressure(141, noPressureAlert, dropperOff)) == pressureAlert .
+
+*** invalid input: a faulty reading stops a running device (true)
+red pressure(-5, noPressureAlert, dropperOn) == pressureFault .
+
+*** ---------- search: reachability ----------
+
+*** a pattern with a condition: the heart rate can become too high (solution)
+search [1] in ICU-TESTS : heartInit =>* heart(H:Int, heartAlert)
+    such that H:Int > 120 .
+
+*** the connection can be lost during an operation (solution, with its path)
+search [1] in ICU-TESTS : surgeryInit =>* phase(operating) robot(stopped) R:Icu .
+show path 8 .
+
+*** nothing is anaesthetised on an empty table (no solution)
+search [1] in ICU-TESTS : emptyTableInit =>* anaesthesia(on) R:Icu .
+
+*** ---------- LTL model checking ----------
+
+*** liveness: low pressure always recovers (true)
+red in PRESSURE-CHECK : modelCheck(pressureInit, [] (isLowBP -> <> ~ isLowBP)) .
+
+*** a false claim, "the robot never moves", gives a counterexample
+red in OPERATING-CHECK : modelCheck(surgeryInit, [] ~ robotMoving) .
